@@ -687,6 +687,7 @@ const PAGES = [
 ];
 
 // SHARED CAMERA DATA (source of truth)
+let USERS = [];
 let cameras = [
   {id:"CAM-001",model:"Hikvision DS-2CD2143G2",type:"IP Dome",serial:"HK2024001",mac:"AA:BB:CC:11:22:33",ip:"192.168.1.101",hotel:"Nile Hotel",zone:"Lobby",photo:"",notes:"",status:"✅ Hotel Confirmed"},
   {id:"CAM-002",model:"Dahua IPC-HDW2831T",type:"IP Bullet",serial:"DH2024002",mac:"AA:BB:CC:11:22:44",ip:"192.168.1.102",hotel:"Pyramids Resort",zone:"Pool Area",photo:"",notes:"New install",status:"🔧 Sent to Maintenance"},
@@ -2004,8 +2005,7 @@ async function boot(){
     sqliteReady = true;
   }catch(e){
     console.warn("SQLite unavailable, falling back to localStorage:", e.message);
-    // Fallback: load from localStorage like before
-    loadData();
+    // Fallback: load from localStorage
     const rawU = localStorage.getItem("cos_users");
     if(rawU){ try{ USERS = JSON.parse(rawU); }catch(e){} }
     const rawP = localStorage.getItem("cos_roleperms");
