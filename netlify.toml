@@ -1,0 +1,8 @@
+[build]
+  command = ""
+  publish = "attached_assets"
+
+[[redirects]]
+  from = "/"
+  to = "/index_1780929907424.html"
+  status = 200
