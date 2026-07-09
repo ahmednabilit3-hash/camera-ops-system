@@ -1,1 +1,1 @@
-{ "version": 2, "rewrites": [{ "source": "/(.*)", "destination": "/attached_assets/index_1780929907424.html" }] }  
+{ "version": 2, "outputDirectory": "attached_assets", "rewrites": [{ "source": "/(.*)", "destination": "/index_1780929907424.html" }] }  
