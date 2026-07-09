@@ -1,6 +1,7 @@
 [build]
-  command = ""
-  publish = "attached_assets"
+  base = "attached_assets"
+  command = "echo 'Static site - no build needed'"
+  publish = "."
 
 [[redirects]]
   from = "/"
