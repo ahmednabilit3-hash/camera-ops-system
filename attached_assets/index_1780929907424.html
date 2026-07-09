@@ -1,0 +1,2017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Camera Operations System</title>
+<meta name="description" content="Production Camera Lifecycle Management System"/>
+<meta name="theme-color" content="#080c18"/>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%233b82f6'/%3E%3Ccircle cx='32' cy='32' r='14' fill='none' stroke='white' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='white'/%3E%3Crect x='40' y='10' width='14' height='6' rx='2' fill='white'/%3E%3C/svg%3E"/>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --bg:       #080c18;
+  --bg2:      #0d1325;
+  --bg3:      #131c34;
+  --bg4:      #1a2648;
+  --border:   #1e2d50;
+  --border2:  #2a3d6a;
+  --text:     #e2e8f0;
+  --text2:    #94a3b8;
+  --text3:    #64748b;
+  --accent:   #3b82f6;
+  --accent2:  #2563eb;
+  --accent3:  #1d4ed8;
+  --green:    #10b981;
+  --green2:   #059669;
+  --orange:   #f59e0b;
+  --orange2:  #d97706;
+  --red:      #ef4444;
+  --red2:     #dc2626;
+  --purple:   #8b5cf6;
+  --cyan:     #06b6d4;
+  --mono:     'IBM Plex Mono', monospace;
+  --sans:     'IBM Plex Sans', sans-serif;
+  --radius:   10px;
+  --radius2:  14px;
+  --shadow:   0 4px 24px rgba(0,0,0,.3);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text3)}
+
+/* ══════════════════════════════════════════════
+   LOGIN
+══════════════════════════════════════════════ */
+#loginScreen{
+  position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 30% 40%,#0d1f3c 0%,#080c18 70%);
+  z-index:1000;
+}
+.login-box{
+  background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius2);
+  padding:44px;width:400px;
+  box-shadow:0 0 80px rgba(59,130,246,0.06);
+  animation: fadeUp 0.4s ease-out;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.login-logo{
+  font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:3px;
+  text-transform:uppercase;margin-bottom:10px;
+}
+.login-title{font-size:26px;font-weight:700;margin-bottom:4px}
+.login-sub{font-size:13px;color:var(--text2);margin-bottom:32px}
+.login-label{font-size:11px;font-weight:600;color:var(--text2);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;display:block}
+.login-input{
+  width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;
+  padding:11px 14px;color:var(--text);font-family:var(--sans);font-size:14px;
+  outline:none;transition:.2s;margin-bottom:16px;
+}
+.login-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,0.1)}
+.login-btn{
+  width:100%;background:linear-gradient(135deg,var(--accent),var(--accent3));border:none;border-radius:8px;
+  padding:13px;color:#fff;font-family:var(--sans);font-size:14px;font-weight:600;
+  cursor:pointer;transition:.3s;margin-top:8px;letter-spacing:0.3px;
+}
+.login-btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(59,130,246,.3)}
+.login-btn:active{transform:translateY(0)}
+.login-error{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:6px;padding:8px 12px;color:var(--red);font-size:12px;margin-top:12px;display:none}
+.login-users{margin-top:28px;padding-top:20px;border-top:1px solid var(--border)}
+.login-users-title{font-size:10px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:12px}
+.user-chip{
+  display:inline-flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border);
+  border-radius:20px;padding:5px 12px;font-size:11px;color:var(--text2);margin:3px;cursor:pointer;transition:.2s;
+}
+.user-chip:hover{border-color:var(--accent);color:var(--accent);background:rgba(59,130,246,0.05)}
+.user-chip .role-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+
+/* ══════════════════════════════════════════════
+   APP SHELL
+══════════════════════════════════════════════ */
+#app{display:none;flex-direction:column;min-height:100vh}
+
+/* TOP BAR */
+.topbar{
+  background:rgba(13,19,37,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 24px;height:58px;gap:16px;
+  position:fixed;top:0;left:0;right:0;z-index:100;
+}
+.topbar-logo{font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:1px;font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.topbar-logo .logo-icon{width:8px;height:8px;background:var(--accent);border-radius:50%;display:inline-block;animation: pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.topbar-nav{display:flex;gap:2px;flex:1;overflow-x:auto}
+.topbar-nav::-webkit-scrollbar{height:0}
+.nav-btn{
+  padding:7px 16px;border:none;background:transparent;color:var(--text2);
+  font-family:var(--sans);font-size:12px;font-weight:500;cursor:pointer;
+  border-radius:7px;transition:.2s;white-space:nowrap;display:flex;align-items:center;gap:5px;
+}
+.nav-btn:hover{background:var(--bg3);color:var(--text)}
+.nav-btn.active{background:rgba(59,130,246,.15);color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
+.nav-btn .nav-lock{font-size:9px;opacity:.5}
+.topbar-user{
+  display:flex;align-items:center;gap:10px;margin-left:auto;
+  background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:6px 14px 6px 8px;
+  transition:.2s;
+}
+.topbar-user:hover{border-color:var(--border2)}
+.user-avatar{
+  width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:#fff;flex-shrink:0;
+}
+.user-name{font-size:12px;font-weight:600;line-height:1.2}
+.user-role-badge{font-size:10px;color:var(--text3);font-family:var(--mono)}
+.logout-btn{
+  background:rgba(255,255,255,.05);border:none;border-radius:6px;color:var(--text3);cursor:pointer;font-size:12px;
+  padding:4px 8px;transition:.2s;margin-left:6px;
+}
+.logout-btn:hover{background:rgba(239,68,68,.15);color:var(--red)}
+
+/* ══════════════════════════════════════════════
+   CONTENT AREA
+══════════════════════════════════════════════ */
+.content{flex:1;padding:28px 24px;max-width:100%}
+
+/* PAGE HEADER */
+.page-header{margin-bottom:24px;animation: fadeUp 0.3s ease-out}
+.page-title{font-size:22px;font-weight:700;display:flex;align-items:center;gap:10px}
+.page-sub{font-size:13px;color:var(--text2);margin-top:6px;line-height:1.5}
+
+/* STAT CARDS */
+.stat-row{display:flex;gap:12px;margin-bottom:24px;flex-wrap:wrap}
+.stat-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 20px;min-width:130px;flex:1;transition:.2s;
+}
+.stat-card:hover{border-color:var(--border2);transform:translateY(-1px)}
+.stat-val{font-size:28px;font-weight:700;font-family:var(--mono)}
+.stat-lbl{font-size:11px;color:var(--text2);margin-top:3px;text-transform:uppercase;letter-spacing:.5px}
+
+/* TABLE */
+.table-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius2)}
+.table-toolbar{
+  display:flex;align-items:center;gap:10px;padding:14px 18px;
+  border-bottom:1px solid var(--border);flex-wrap:wrap;
+}
+.search-input{
+  background:var(--bg3);border:1px solid var(--border);border-radius:7px;
+  padding:8px 14px;color:var(--text);font-family:var(--sans);font-size:13px;
+  outline:none;width:240px;transition:.2s;
+}
+.search-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.08)}
+.add-row-btn{
+  background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:7px;padding:8px 16px;
+  color:#fff;font-family:var(--sans);font-size:12px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;gap:6px;transition:.25s;margin-left:auto;
+}
+.add-row-btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(59,130,246,.25)}
+.add-row-btn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.action-btn{
+  background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:7px 13px;
+  color:var(--text2);font-family:var(--sans);font-size:12px;font-weight:500;cursor:pointer;transition:.2s;
+  display:flex;align-items:center;gap:5px;
+}
+.action-btn:hover{color:var(--text);border-color:var(--border2);background:var(--bg4)}
+.action-btn.import{color:var(--green);border-color:rgba(16,185,129,.3)}
+.action-btn.import:hover{background:rgba(16,185,129,.1);border-color:var(--green)}
+.action-btn.export{color:var(--accent);border-color:rgba(59,130,246,.3)}
+.action-btn.export:hover{background:rgba(59,130,246,.1);border-color:var(--accent)}
+
+/* ══════════════════════════════════════════════
+   TABLE STYLING
+══════════════════════════════════════════════ */
+.table-scroll{overflow-x:auto;margin:0}
+.table-scroll::-webkit-scrollbar{height:4px}
+
+table{
+  width:100%;border-collapse:separate;border-spacing:0;
+  min-width:850px;table-layout:auto;
+}
+thead th{
+  background:var(--bg3);padding:9px 12px;text-align:left;
+  font-size:9px;font-weight:600;color:var(--text2);letter-spacing:.7px;text-transform:uppercase;
+  border-bottom:2px solid var(--border);white-space:nowrap;
+}
+thead th .th-hint{color:var(--text3);font-weight:400;font-style:italic}
+tbody tr{transition:.1s}
+tbody tr:hover{background:rgba(59,130,246,.04)}
+tbody tr:nth-child(even){background:rgba(255,255,255,.015)}
+tbody tr:nth-child(even):hover{background:rgba(59,130,246,.05)}
+td{
+  padding:7px 10px;font-size:12px;vertical-align:middle;
+  border-bottom:1px solid var(--border);line-height:1.4;
+}
+tbody tr:last-child td{border-bottom:none}
+.td-auto{
+  color:#93c5fd;font-family:var(--mono);font-size:11px;font-weight:600;
+  background:rgba(59,130,246,.08);border-radius:4px;padding:3px 8px;display:inline-block;
+}
+
+/* STATUS BADGE */
+.badge{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;
+  font-size:10px;font-weight:600;white-space:nowrap;
+}
+.badge-blue  {background:rgba(59,130,246,.2);color:#93c5fd}
+.badge-green {background:rgba(16,185,129,.2);color:#6ee7b7}
+.badge-orange{background:rgba(245,158,11,.2);color:#fcd34d}
+.badge-red   {background:rgba(239,68,68,.2); color:#fca5a5}
+.badge-purple{background:rgba(139,92,246,.2);color:#c4b5fd}
+.badge-cyan  {background:rgba(6,182,212,.2); color:#67e8f9}
+.badge-gray  {background:rgba(100,116,139,.2);color:#94a3b8}
+
+/* EDITABLE CELL */
+.editable{
+  background:transparent;border:1px solid transparent;border-bottom:1px dashed var(--border2);
+  color:var(--text);font-family:var(--sans);font-size:12px;width:100%;min-width:50px;
+  outline:none;padding:3px 5px;transition:.15s;border-radius:3px;
+}
+.editable:hover{background:rgba(59,130,246,.03)}
+.editable:focus{border-color:var(--accent);border-bottom-color:var(--accent);background:rgba(59,130,246,.06);box-shadow:0 0 0 2px rgba(59,130,246,.08)}
+.editable[readonly]{cursor:default;border-bottom-color:transparent;border-color:transparent;color:var(--td-auto,var(--text))}
+select.editable{
+  cursor:pointer;-webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2364748b'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 6px center;padding-right:22px;
+}
+input[type="date"].editable{color-scheme:dark;min-width:100px}
+
+/* LOCKED cell (auto-filled from DB) */
+.cell-auto{
+  color:var(--accent);font-family:var(--mono);font-size:11px;
+  display:inline-block;padding:2px 6px;
+}
+
+/* DELETE btn */
+.del-btn{
+  background:none;border:none;color:var(--text3);cursor:pointer;
+  font-size:14px;padding:4px 8px;border-radius:4px;transition:.15s;line-height:1;
+}
+.del-btn:hover{background:rgba(239,68,68,.15);color:var(--red)}
+
+/* ══════════════════════════════════════════════
+   PERMISSIONS PAGE
+══════════════════════════════════════════════ */
+.perm-grid{display:grid;grid-template-columns:1fr;gap:14px}
+.perm-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:visible;position:relative;transition:.2s}
+.perm-card:hover{border-color:var(--border2)}
+.perm-card.open-dd{z-index:50}
+.perm-card-head{
+  display:flex;align-items:center;gap:12px;padding:14px 18px;
+  background:var(--bg3);border-bottom:1px solid var(--border);
+}
+.perm-email{font-size:13px;font-weight:600}
+.perm-role-tag{font-size:10px;font-family:var(--mono);padding:3px 10px;border-radius:10px;font-weight:600}
+.perm-body{padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px}
+.perm-item{display:flex;flex-direction:column;gap:4px;min-width:120px;flex:1}
+.perm-section-lbl{font-size:9px;color:var(--text3);letter-spacing:.8px;text-transform:uppercase;font-weight:600}
+.perm-select{
+  background:var(--bg3);border:1px solid var(--border);border-radius:6px;
+  padding:6px 10px;color:var(--text);font-family:var(--sans);font-size:11px;
+  font-weight:600;cursor:pointer;outline:none;transition:.15s;
+}
+.perm-select:hover{border-color:var(--border2)}
+.perm-select:focus{border-color:var(--accent)}
+.perm-hotel-input{
+  background:var(--bg3);border:1px solid var(--border);border-radius:6px;
+  padding:6px 10px;color:var(--text);font-family:var(--sans);font-size:11px;
+  outline:none;width:100%;transition:.15s;
+}
+.perm-hotel-input:focus{border-color:var(--purple);box-shadow:0 0 0 2px rgba(139,92,246,.1)}
+.add-user-row{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.add-user-input{
+  background:var(--bg2);border:1px solid var(--border);border-radius:7px;
+  padding:9px 14px;color:var(--text);font-family:var(--sans);font-size:13px;
+  outline:none;flex:1;min-width:170px;transition:.15s;
+}
+.add-user-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.08)}
+
+/* ── CUSTOM DROPDOWN (hotel selector) ── */
+.hotel-select-wrap{
+  position:relative;width:100%;
+}
+.hotel-select-trigger{
+  background:var(--bg3);border:1px solid var(--border);border-radius:6px;
+  padding:6px 10px;color:var(--text);font-family:var(--sans);font-size:11px;
+  cursor:pointer;display:flex;align-items:center;gap:6px;min-height:30px;
+  transition:.15s;flex-wrap:wrap;
+}
+.hotel-select-trigger:hover{border-color:var(--border2)}
+.hotel-select-trigger .arrow{
+  margin-left:auto;font-size:8px;color:var(--text3);transition:.2s;
+}
+.hotel-select-trigger.open .arrow{transform:rotate(180deg)}
+.hotel-tag{
+  display:inline-flex;align-items:center;gap:3px;
+  background:rgba(59,130,246,.15);border-radius:4px;
+  padding:1px 6px;font-size:10px;color:var(--accent);
+}
+.hotel-tag .remove{
+  cursor:pointer;font-size:10px;color:var(--text2);margin-left:2px;
+}
+.hotel-tag .remove:hover{color:var(--red)}
+.hotel-dropdown{
+  position:absolute;top:100%;left:0;right:0;z-index:10;
+  background:var(--bg3);border:1px solid var(--border2);border-radius:6px;
+  margin-top:4px;padding:4px;display:none;max-height:180px;overflow-y:auto;
+  box-shadow:var(--shadow);
+}
+.hotel-dropdown.show{display:block}
+.hotel-dropdown .opt{
+  padding:6px 10px;cursor:pointer;border-radius:4px;
+  font-size:11px;color:var(--text2);transition:.1s;display:flex;align-items:center;gap:6px;
+}
+.hotel-dropdown .opt:hover{background:var(--bg4);color:var(--text)}
+.hotel-dropdown .opt.selected{background:rgba(59,130,246,.15);color:var(--accent);font-weight:600}
+.hotel-dropdown .opt .check{width:14px;text-align:center;font-size:10px}
+
+/* ══════════════════════════════════════════════
+   IMAGE UPLOAD
+══════════════════════════════════════════════ */
+.photo-cell{
+  display:flex;flex-direction:column;gap:4px;align-items:flex-start;
+}
+.photo-preview{
+  width:60px;height:60px;border-radius:6px;object-fit:cover;
+  border:1px solid var(--border);cursor:pointer;
+  background:var(--bg3);
+}
+.photo-preview:hover{border-color:var(--accent)}
+.photo-upload-btn{
+  font-size:9px;color:var(--accent);cursor:pointer;padding:2px 6px;
+  border:1px dashed var(--border);border-radius:4px;transition:.15s;
+}
+.photo-upload-btn:hover{border-color:var(--accent);background:rgba(59,130,246,.05)}
+.photo-input-hidden{display:none}
+
+/* MODAL */
+.modal-bg{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+  z-index:500;display:none;align-items:center;justify-content:center;
+}
+.modal-bg.open{display:flex}
+.modal{
+  background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius2);
+  padding:30px;width:520px;max-width:95vw;max-height:90vh;overflow-y:auto;
+  animation: fadeUp 0.25s ease-out;
+}
+.modal-title{font-size:17px;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:8px}
+.modal-field{margin-bottom:16px}
+.modal-label{font-size:11px;color:var(--text2);font-weight:600;letter-spacing:.5px;text-transform:uppercase;margin-bottom:5px;display:block}
+.modal-input{
+  width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:7px;
+  padding:10px 14px;color:var(--text);font-family:var(--sans);font-size:13px;outline:none;transition:.15s;
+}
+.modal-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.08)}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:24px}
+.modal-cancel{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:9px 18px;color:var(--text2);font-family:var(--sans);font-size:13px;cursor:pointer;transition:.2s}
+.modal-cancel:hover{color:var(--text);border-color:var(--border2)}
+.modal-save{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:7px;padding:9px 20px;color:#fff;font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;transition:.2s}
+.modal-save:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(59,130,246,.25)}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:28px;right:28px;background:var(--bg2);border:1px solid var(--border2);
+  border-radius:var(--radius);padding:14px 20px;font-size:13px;z-index:999;
+  transform:translateY(80px);opacity:0;transition:.35s cubic-bezier(.4,0,.2,1);pointer-events:none;
+  display:flex;align-items:center;gap:10px;box-shadow:var(--shadow);max-width:400px;
+}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* ACCESS DENIED */
+.access-denied{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:320px;color:var(--text3);gap:14px;animation: fadeUp 0.3s ease-out;
+}
+.access-denied .icon{font-size:48px}
+.access-denied p{font-size:14px;color:var(--text2)}
+
+/* ══════════════════════════════════════════════
+   PROFILE PAGE
+══════════════════════════════════════════════ */
+.profile-wrap{max-width:640px;margin:0 auto}
+.profile-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius2);padding:28px;margin-bottom:18px}
+.profile-head{display:flex;align-items:center;gap:18px;padding-bottom:22px;border-bottom:1px solid var(--border);margin-bottom:22px}
+.profile-avatar{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#fff;flex-shrink:0}
+.profile-info h3{font-size:18px;font-weight:700;margin-bottom:4px}
+.profile-info p{font-size:12px;color:var(--text3);font-family:var(--mono)}
+.profile-row{display:flex;gap:12px;align-items:flex-end;margin-bottom:14px}
+.profile-row .profile-field{flex:1;margin-bottom:0}
+.profile-field{margin-bottom:14px}
+.profile-label{font-size:10px;font-weight:600;color:var(--text2);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;display:block}
+.profile-input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:10px 14px;color:var(--text);font-family:var(--sans);font-size:13px;outline:none;transition:.15s}
+.profile-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.08)}
+.profile-input[readonly]{opacity:.7;cursor:not-allowed;background:var(--bg2)}
+.profile-actions{display:flex;gap:10px;justify-content:flex-end;padding-top:18px;border-top:1px solid var(--border);margin-top:22px}
+.profile-btn{padding:10px 20px;border-radius:7px;font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;transition:.2s;border:none}
+.profile-btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.profile-btn.primary:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(59,130,246,.25)}
+.profile-btn.secondary{background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+.profile-btn.secondary:hover{color:var(--text);border-color:var(--border2)}
+.profile-saved{font-size:11px;color:var(--green);margin-right:auto;align-self:center;display:none}
+.profile-section-title{font-size:11px;font-weight:600;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin:0 0 14px 0;display:flex;align-items:center;gap:6px}
+
+/* EMPTY */
+.empty-row td{text-align:center;color:var(--text3);padding:48px 20px;font-size:13px;font-style:italic}
+
+/* FILE INPUT HIDDEN */
+.file-input-hidden{display:none}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  .content{padding:14px}
+  .topbar{padding:0 14px}
+  .stat-card{min-width:100px}
+  .modal{padding:20px}
+  .topbar-nav{gap:0}
+  .nav-btn{padding:6px 10px;font-size:11px}
+}
+</style>
+</head>
+<body>
+
+<div id="loadingOverlay" style="position:fixed;inset:0;background:#080c18;display:flex;align-items:center;justify-content:center;z-index:2000;color:#94a3b8;font-family:sans-serif;font-size:14px;flex-direction:column;gap:10px">⏳ Loading database…<div style="font-size:11px;color:#64748b">SQLite (sql.js)</div></div>
+
+<!-- ══ LOGIN ══════════════════════════════════════════ -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">⬡ MKHLF</div>
+    <div class="login-title">Mokhtalef For Integrated Solutions-IT</div>
+    <div class="login-sub">Sign in to your account</div>
+    <label class="login-label">Email</label>
+    <input class="login-input" id="loginEmail" type="email" placeholder="your@email.com" autocomplete="email" />
+    <label class="login-label">Password</label>
+    <input class="login-input" id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password" />
+    <button class="login-btn" onclick="doLogin()">Sign In →</button>
+    <div class="login-error" id="loginError">Invalid email or password</div>
+  </div>
+</div>
+
+<!-- ══ APP ══════════════════════════════════════════ -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-logo"><span class="logo-icon"></span>Mokhtalef For Integrated Solutions-IT</div>
+    <div class="topbar-nav" id="topNav"></div>
+    <div class="topbar-user">
+      <div class="user-avatar" id="userAvatar"></div>
+      <div>
+        <div class="user-name" id="userName"></div>
+        <div class="user-role-badge" id="userRoleLabel"></div>
+      </div>
+      <button class="logout-btn" onclick="logout()" title="Sign out">⏻</button>
+    </div>
+  </div>
+  <div class="content" id="mainContent"></div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- HIDDEN FILE INPUTS -->
+<input type="file" id="fileInputImport" class="file-input-hidden" accept=".xlsx,.xls,.csv" onchange="handleImportFile(event)" />
+<input type="file" id="photoFileInput" class="photo-input-hidden" accept="image/*" onchange="handlePhotoUpload(event)" />
+
+<script>
+// ══════════════════════════════════════════════════════
+// DATA STORE
+// ══════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+// DEFAULT ADMIN ACCOUNT (PRODUCTION)
+// ══════════════════════════════════════════════════════
+const DEFAULT_USERS = [
+  {email:"alexander20301111@gmail.com", pass:"01020263432", role:"Admin", name:"Alexander", color:"#3b82f6", hotels:["ALL"]},
+];
+
+// ══════════════════════════════════════════════════════
+// SQLITE DATABASE (sql.js — real SQLite, persisted to disk)
+// ══════════════════════════════════════════════════════
+let db = null;
+const DB_KEY = "cos_sqlite_db";
+
+function dbRun(sql, params=[]){
+  try{ db.run(sql, params); }catch(e){ console.error("dbRun:", e); }
+}
+function dbSelect(sql, params=[]){
+  try{
+    const stmt = db.prepare(sql);
+    if(params && params.length) stmt.bind(params);
+    const rows=[];
+    while(stmt.step()) rows.push(stmt.getAsObject());
+    stmt.free();
+    return rows;
+  }catch(e){ console.error("dbSelect:", e); return []; }
+}
+function safeParse(s, fallback){
+  try{ const v=JSON.parse(s); return Array.isArray(v)?v:fallback; }catch(e){ return fallback; }
+}
+function persistDB(){
+  try{
+    const bytes = db.export();
+    let bin="";
+    for(let i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
+    localStorage.setItem(DB_KEY, btoa(bin));
+  }catch(e){ console.error("persistDB:", e); }
+}
+
+function createSchema(){
+  dbRun(`CREATE TABLE IF NOT EXISTS users(
+    email TEXT PRIMARY KEY, pass TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'Viewer',
+    name TEXT NOT NULL DEFAULT '', color TEXT NOT NULL DEFAULT '#64748b',
+    hotels TEXT NOT NULL DEFAULT '["ALL"]')`);
+  dbRun(`CREATE TABLE IF NOT EXISTS cameras(
+    id TEXT PRIMARY KEY, model TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT '',
+    serial TEXT NOT NULL DEFAULT '', mac TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '',
+    hotel TEXT NOT NULL DEFAULT '', zone TEXT NOT NULL DEFAULT '', photo TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '📥 Received',
+    created_at TEXT DEFAULT (datetime('now')))`);
+  dbRun(`CREATE TABLE IF NOT EXISTS it_data(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, cam_id TEXT NOT NULL UNIQUE,
+    received_by TEXT NOT NULL DEFAULT '', receiver_date TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '')`);
+  dbRun(`CREATE TABLE IF NOT EXISTS ops_data(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, cam_id TEXT NOT NULL UNIQUE,
+    confirmed_by TEXT NOT NULL DEFAULT '', confirm_date TEXT NOT NULL DEFAULT '', confirm_status TEXT NOT NULL DEFAULT '⏳ Pending',
+    fault_desc TEXT NOT NULL DEFAULT '', fault_notes TEXT NOT NULL DEFAULT '', return_confirmed_by TEXT NOT NULL DEFAULT '',
+    return_date TEXT NOT NULL DEFAULT '', return_status TEXT NOT NULL DEFAULT '⏳ Pending', overall_status TEXT NOT NULL DEFAULT '📥 Received')`);
+  dbRun(`CREATE TABLE IF NOT EXISTS cairo_data(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, cam_id TEXT NOT NULL,
+    branch_confirmed_by TEXT NOT NULL DEFAULT '', confirm_date TEXT NOT NULL DEFAULT '', branch_status TEXT NOT NULL DEFAULT '⏳ Pending',
+    technician TEXT NOT NULL DEFAULT '', repair_notes TEXT NOT NULL DEFAULT '', return_date TEXT NOT NULL DEFAULT '', cost TEXT NOT NULL DEFAULT '')`);
+  dbRun(`CREATE TABLE IF NOT EXISTS hotel_data(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, cam_id TEXT NOT NULL,
+    delivered_by TEXT NOT NULL DEFAULT '', delivery_date TEXT NOT NULL DEFAULT '', hotel_rep TEXT NOT NULL DEFAULT '',
+    hotel_received_by TEXT NOT NULL DEFAULT '', receipt_date TEXT NOT NULL DEFAULT '', hotel_status TEXT NOT NULL DEFAULT '⏳ Pending', notes TEXT NOT NULL DEFAULT '')`);
+}
+
+function seedIfEmpty(){
+  const cnt = dbSelect("SELECT COUNT(*) AS c FROM users");
+  if(cnt.length && cnt[0].c>0) return;
+  DEFAULT_USERS.forEach(x=> dbRun(
+    "INSERT OR IGNORE INTO users(email,pass,role,name,color,hotels) VALUES(?,?,?,?,?,?)",
+    [x.email,x.pass,x.role,x.name,x.color,JSON.stringify(x.hotels)]));
+  cameras.forEach(c=> dbRun(
+    "INSERT INTO cameras(id,model,type,serial,mac,ip,hotel,zone,photo,notes,status) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    [c.id,c.model,c.type,c.serial,c.mac,c.ip,c.hotel,c.zone,c.photo,c.notes,c.status]));
+  itData.forEach(r=> dbRun(
+    "INSERT INTO it_data(cam_id,received_by,receiver_date,notes) VALUES(?,?,?,?)",
+    [r.camId,r.receivedBy,r.receiverDate,r.notes]));
+  opsData.forEach(r=> dbRun(
+    "INSERT INTO ops_data(cam_id,confirmed_by,confirm_date,confirm_status,fault_desc,fault_notes,return_confirmed_by,return_date,return_status,overall_status) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    [r.camId,r.confirmedBy,r.confirmDate,r.confirmStatus,r.faultDesc,r.faultNotes,r.returnConfirmedBy,r.returnDate,r.returnStatus,r.overallStatus]));
+  cairoData.forEach(r=> dbRun(
+    "INSERT INTO cairo_data(cam_id,branch_confirmed_by,confirm_date,branch_status,technician,repair_notes,return_date,cost) VALUES(?,?,?,?,?,?,?,?)",
+    [r.camId,r.branchConfirmedBy,r.confirmDate,r.branchStatus,r.technician,r.repairNotes,r.returnDate,r.cost]));
+  hotelData.forEach(r=> dbRun(
+    "INSERT INTO hotel_data(cam_id,delivered_by,delivery_date,hotel_rep,hotel_received_by,receipt_date,hotel_status,notes) VALUES(?,?,?,?,?,?,?,?)",
+    [r.camId,r.deliveredBy,r.deliveryDate,r.hotelRep,r.hotelReceivedBy,r.receiptDate,r.hotelStatus,r.notes]));
+}
+
+function loadArraysFromDb(){
+  USERS = dbSelect("SELECT email,pass,role,name,color,hotels FROM users").map(r=>({
+    email:r.email, pass:r.pass, role:r.role, name:r.name, color:r.color, hotels: safeParse(r.hotels,["ALL"])
+  }));
+  cameras = dbSelect("SELECT id,model,type,serial,mac,ip,hotel,zone,photo,notes,status FROM cameras ORDER BY created_at, id").map(r=>({...r}));
+  itData   = dbSelect("SELECT cam_id AS camId, received_by AS receivedBy, receiver_date AS receiverDate, notes FROM it_data").map(r=>({...r}));
+  opsData  = dbSelect("SELECT cam_id AS camId, confirmed_by AS confirmedBy, confirm_date AS confirmDate, confirm_status AS confirmStatus, fault_desc AS faultDesc, fault_notes AS faultNotes, return_confirmed_by AS returnConfirmedBy, return_date AS returnDate, return_status AS returnStatus, overall_status AS overallStatus FROM ops_data").map(r=>({...r}));
+  cairoData= dbSelect("SELECT cam_id AS camId, branch_confirmed_by AS branchConfirmedBy, confirm_date AS confirmDate, branch_status AS branchStatus, technician, repair_notes AS repairNotes, return_date AS returnDate, cost FROM cairo_data").map(r=>({...r}));
+  hotelData= dbSelect("SELECT cam_id AS camId, delivered_by AS deliveredBy, delivery_date AS deliveryDate, hotel_rep AS hotelRep, hotel_received_by AS hotelReceivedBy, receipt_date AS receiptDate, hotel_status AS hotelStatus, notes FROM hotel_data").map(r=>({...r}));
+}
+
+// Write the in-memory arrays back into SQLite, then persist the DB file.
+function saveData(){
+  try{
+    dbRun("DELETE FROM cameras"); dbRun("DELETE FROM it_data");
+    dbRun("DELETE FROM ops_data"); dbRun("DELETE FROM cairo_data"); dbRun("DELETE FROM hotel_data");
+    cameras.forEach(c=> dbRun(
+      "INSERT INTO cameras(id,model,type,serial,mac,ip,hotel,zone,photo,notes,status) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+      [c.id,c.model,c.type,c.serial,c.mac,c.ip,c.hotel,c.zone,c.photo,c.notes,c.status]));
+    itData.forEach(r=> dbRun(
+      "INSERT INTO it_data(cam_id,received_by,receiver_date,notes) VALUES(?,?,?,?)",
+      [r.camId,r.receivedBy,r.receiverDate,r.notes]));
+    opsData.forEach(r=> dbRun(
+      "INSERT INTO ops_data(cam_id,confirmed_by,confirm_date,confirm_status,fault_desc,fault_notes,return_confirmed_by,return_date,return_status,overall_status) VALUES(?,?,?,?,?,?,?,?,?,?)",
+      [r.camId,r.confirmedBy,r.confirmDate,r.confirmStatus,r.faultDesc,r.faultNotes,r.returnConfirmedBy,r.returnDate,r.returnStatus,r.overallStatus]));
+    cairoData.forEach(r=> dbRun(
+      "INSERT INTO cairo_data(cam_id,branch_confirmed_by,confirm_date,branch_status,technician,repair_notes,return_date,cost) VALUES(?,?,?,?,?,?,?,?)",
+      [r.camId,r.branchConfirmedBy,r.confirmDate,r.branchStatus,r.technician,r.repairNotes,r.returnDate,r.cost]));
+    hotelData.forEach(r=> dbRun(
+      "INSERT INTO hotel_data(cam_id,delivered_by,delivery_date,hotel_rep,hotel_received_by,receipt_date,hotel_status,notes) VALUES(?,?,?,?,?,?,?,?)",
+      [r.camId,r.deliveredBy,r.deliveryDate,r.hotelRep,r.hotelReceivedBy,r.receiptDate,r.hotelStatus,r.notes]));
+    persistDB();
+  }catch(e){ console.error("saveData:", e); }
+}
+
+function saveUsers(){
+  try{
+    dbRun("DELETE FROM users");
+    USERS.forEach(u=> dbRun(
+      "INSERT INTO users(email,pass,role,name,color,hotels) VALUES(?,?,?,?,?,?)",
+      [u.email,u.pass,u.role,u.name,u.color,JSON.stringify(u.hotels)]));
+    persistDB();
+  }catch(e){ console.error("saveUsers:", e); }
+}
+
+async function initDB(){
+  const SQL = await initSqlJs({ locateFile: f => "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/"+f });
+  const saved = localStorage.getItem(DB_KEY);
+  if(saved){
+    const bin = atob(saved);
+    const bytes = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    db = new SQL.Database(bytes);
+  } else {
+    db = new SQL.Database();
+  }
+  createSchema();
+  seedIfEmpty();
+  loadArraysFromDb();
+}
+
+// ── PERSIST ROLE PERMISSION OVERRIDES (per-session) ──
+function loadRolePerms(){
+  try{
+    const raw = localStorage.getItem("cos_roleperms");
+    if(raw){
+      const o = JSON.parse(raw);
+      for(const role in o){ if(ROLE_PERMS[role]) ROLE_PERMS[role] = Object.assign(ROLE_PERMS[role], o[role]); }
+    }
+  }catch(e){}
+}
+function saveRolePerms(){
+  try{ localStorage.setItem("cos_roleperms", JSON.stringify(ROLE_PERMS)); }catch(e){}
+}
+
+// PERMISSIONS per role per section
+const SECTIONS = ["database","it","ops","cairo","hotel","status","permissions"];
+
+const ROLE_PERMS = {
+  Admin:       {database:"edit",  it:"edit",  ops:"edit",  cairo:"edit",  hotel:"edit",  status:"edit",  permissions:"edit",  profile:"edit",  canAdd:true, canDelete:true},
+  IT:          {database:"edit",  it:"edit",  ops:"view",  cairo:"none",  hotel:"none",  status:"view",  permissions:"none",  profile:"edit",  canAdd:true, canDelete:false},
+  Operations:  {database:"view",  it:"view",  ops:"edit",  cairo:"view",  hotel:"view",  status:"edit",  permissions:"none",  profile:"edit",  canAdd:false,canDelete:false},
+  Maintenance: {database:"view",  it:"view",  ops:"view",  cairo:"edit",  hotel:"none",  status:"view",  permissions:"none",  profile:"edit",  canAdd:false,canDelete:false},
+  Hotel:       {database:"none",  it:"none",  ops:"none",  cairo:"none",  hotel:"edit",  status:"view",  permissions:"none",  profile:"edit",  canAdd:false,canDelete:false},
+  Viewer:      {database:"view",  it:"view",  ops:"view",  cairo:"view",  hotel:"view",  status:"view",  permissions:"none",  profile:"edit",  canAdd:false,canDelete:false},
+};
+
+const STATUS_LIST = [
+  "📥 Received","✅ Receipt Confirmed","🔧 Sent to Maintenance",
+  "✅ Maint. Confirmed","📬 Returned from Maint.","✅ Return Confirmed",
+  "🚚 Delivered to Hotel","✅ Hotel Confirmed","🏁 Completed","⚠️ Issue"
+];
+
+const CONFIRM_LIST = ["✅ Confirmed","⏳ Pending","❌ Rejected"];
+
+const PAGES = [
+  {id:"database",    label:"📋 Database",    roles:["Admin","IT","Operations","Maintenance","Viewer"]},
+  {id:"it",          label:"💻 IT Dept.",     roles:["Admin","IT","Viewer"]},
+  {id:"ops",         label:"⚙️ Operations",  roles:["Admin","Operations","IT","Viewer"]},
+  {id:"cairo",       label:"🔧 Cairo Maint.",roles:["Admin","Maintenance","Operations","Viewer"]},
+  {id:"hotel",       label:"🏨 Hotel",        roles:["Admin","Hotel","Operations","Viewer"]},
+  {id:"status",      label:"📊 Status",       roles:["Admin","IT","Operations","Maintenance","Hotel","Viewer"]},
+  {id:"permissions", label:"🔐 Permissions",  roles:["Admin"]},
+  {id:"profile",     label:"👤 My Account",   roles:["Admin","IT","Operations","Maintenance","Hotel","Viewer"]},
+];
+
+// SHARED CAMERA DATA (source of truth)
+let cameras = [
+  {id:"CAM-001",model:"Hikvision DS-2CD2143G2",type:"IP Dome",serial:"HK2024001",mac:"AA:BB:CC:11:22:33",ip:"192.168.1.101",hotel:"Nile Hotel",zone:"Lobby",photo:"",notes:"",status:"✅ Hotel Confirmed"},
+  {id:"CAM-002",model:"Dahua IPC-HDW2831T",type:"IP Bullet",serial:"DH2024002",mac:"AA:BB:CC:11:22:44",ip:"192.168.1.102",hotel:"Pyramids Resort",zone:"Pool Area",photo:"",notes:"New install",status:"🔧 Sent to Maintenance"},
+  {id:"CAM-003",model:"Axis P3245-V",type:"Fixed Dome",serial:"AX2024003",mac:"AA:BB:CC:11:22:55",ip:"192.168.1.103",hotel:"Nile Hotel",zone:"Parking",photo:"",notes:"",status:"📥 Received"},
+];
+
+let itData = [
+  {camId:"CAM-001",receivedBy:"Mohamed IT",receiverDate:"2024-01-15",notes:""},
+  {camId:"CAM-002",receivedBy:"Mohamed IT",receiverDate:"2024-01-20",notes:""},
+  {camId:"CAM-003",receivedBy:"Mohamed IT",receiverDate:"2024-02-01",notes:""},
+];
+
+let opsData = [
+  {camId:"CAM-001",confirmedBy:"Sara Ops",confirmDate:"2024-01-16",confirmStatus:"✅ Confirmed",faultDesc:"",faultNotes:"",returnConfirmedBy:"Sara Ops",returnDate:"2024-01-30",returnStatus:"✅ Confirmed",overallStatus:"✅ Hotel Confirmed"},
+  {camId:"CAM-002",confirmedBy:"Sara Ops",confirmDate:"2024-01-21",confirmStatus:"✅ Confirmed",faultDesc:"Lens issue",faultNotes:"Sent for repair",returnConfirmedBy:"",returnDate:"",returnStatus:"⏳ Pending",overallStatus:"🔧 Sent to Maintenance"},
+  {camId:"CAM-003",confirmedBy:"",confirmDate:"",confirmStatus:"⏳ Pending",faultDesc:"",faultNotes:"",returnConfirmedBy:"",returnDate:"",returnStatus:"⏳ Pending",overallStatus:"📥 Received"},
+];
+
+let cairoData = [
+  {camId:"CAM-002",branchConfirmedBy:"Karim Cairo",confirmDate:"2024-01-22",branchStatus:"✅ Confirmed",technician:"Ali Tech",repairNotes:"Replaced lens module",returnDate:"2024-01-29",cost:"850"},
+];
+
+let hotelData = [
+  {camId:"CAM-001",deliveredBy:"Sara Ops",deliveryDate:"2024-01-31",hotelRep:"Mr. Hassan",hotelReceivedBy:"Mr. Hassan",receiptDate:"2024-01-31",hotelStatus:"✅ Confirmed",notes:"Installed and tested"},
+];
+
+let permUsers = JSON.parse(JSON.stringify(USERS));
+
+// ── STATE ──
+let currentUser = null;
+let currentPage = "database";
+let photoUploadTarget = null; // camera id for photo upload
+
+// ══════════════════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════════════════
+function doLogin(){
+  const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+  const pass  = document.getElementById("loginPass").value;
+  const user  = USERS.find(u=>u.email===email && u.pass===pass);
+  if(!user){ document.getElementById("loginError").style.display="block"; return; }
+  currentUser=user;
+  document.getElementById("loginScreen").style.display="none";
+  document.getElementById("app").style.display="flex";
+  setupTopbar();
+  navigateTo("database");
+}
+
+function logout(){
+  currentUser=null;
+  document.getElementById("loginScreen").style.display="flex";
+  document.getElementById("app").style.display="none";
+  document.getElementById("loginEmail").value="";
+  document.getElementById("loginPass").value="";
+  document.getElementById("loginError").style.display="none";
+}
+
+// (Demo chips removed for production)
+
+// ══════════════════════════════════════════════════════
+// TOPBAR
+// ══════════════════════════════════════════════════════
+function setupTopbar(){
+  const av=document.getElementById("userAvatar");
+  av.textContent=currentUser.name.slice(0,2).toUpperCase();
+  av.style.background=currentUser.color;
+  document.getElementById("userName").textContent=currentUser.name;
+  document.getElementById("userRoleLabel").textContent=currentUser.role;
+
+  const nav=document.getElementById("topNav");
+  nav.innerHTML="";
+  PAGES.forEach(p=>{
+    const perm=ROLE_PERMS[currentUser.role];
+    if(!p.roles.includes(currentUser.role)) return;
+    const hasAccess=perm&&perm[p.id]&&perm[p.id]!=="none";
+    const btn=document.createElement("button");
+    btn.className="nav-btn";
+    btn.innerHTML=hasAccess?p.label:`${p.label} <span class="nav-lock">🔒</span>`;
+    btn.onclick=()=>navigateTo(p.id);
+    btn.id="nav_"+p.id;
+    if(!hasAccess) btn.style.opacity="0.5";
+    nav.appendChild(btn);
+  });
+}
+
+function navigateTo(pageId){
+  currentPage=pageId;
+  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.remove("active"));
+  const btn=document.getElementById("nav_"+pageId);
+  if(btn) btn.classList.add("active");
+  renderPage(pageId);
+}
+
+// ══════════════════════════════════════════════════════
+// PAGE ROUTER
+// ══════════════════════════════════════════════════════
+function renderPage(id){
+  const content=document.getElementById("mainContent");
+  const perm=ROLE_PERMS[currentUser.role]||{};
+  const access=perm[id]||"none";
+
+  if(access==="none"){
+    content.innerHTML=`<div class="access-denied"><div class="icon">🔒</div><p>You don't have access to this section</p><p style="color:var(--text3);font-size:12px">Contact Admin to request permission</p></div>`;
+    return;
+  }
+  const canEdit=(access==="edit");
+
+  switch(id){
+    case "database":    renderDatabase(content,canEdit,perm); break;
+    case "it":          renderIT(content,canEdit,perm); break;
+    case "ops":         renderOps(content,canEdit,perm); break;
+    case "cairo":       renderCairo(content,canEdit,perm); break;
+    case "hotel":       renderHotel(content,canEdit,perm); break;
+    case "status":      renderStatus(content,canEdit,perm); break;
+    case "permissions": renderPermissions(content); break;
+    case "profile":     renderProfile(content); break;
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════
+function getCam(id){ return cameras.find(c=>c.id===id)||{} }
+function getIT(id){  return itData.find(r=>r.camId===id)||{} }
+function getOps(id){ return opsData.find(r=>r.camId===id)||{} }
+function statusBadge(s){
+  if(!s) return '<span class="badge badge-gray">—</span>';
+  const map={
+    "📥 Received":"blue","✅ Receipt Confirmed":"green","🔧 Sent to Maintenance":"orange",
+    "✅ Maint. Confirmed":"orange","📬 Returned from Maint.":"purple","✅ Return Confirmed":"purple",
+    "🚚 Delivered to Hotel":"cyan","✅ Hotel Confirmed":"green","🏁 Completed":"green","⚠️ Issue":"red",
+    "✅ Confirmed":"green","⏳ Pending":"orange","❌ Rejected":"red",
+  };
+  const cls=map[s]||"gray";
+  return `<span class="badge badge-${cls}">${s}</span>`;
+}
+
+function editableInput(val,onChange,type="text",opts=null){
+  const persist = onChange ? (v)=>{ onChange(v); saveData(); } : null;
+  if(opts){
+    const sel=document.createElement("select");
+    sel.className="editable";
+    opts.forEach(o=>{
+      const op=document.createElement("option");
+      op.value=o; op.textContent=o;
+      if(o===val) op.selected=true;
+      sel.appendChild(op);
+    });
+    sel.onchange=e=>persist(e.target.value);
+    return sel;
+  }
+  const inp=document.createElement("input");
+  inp.type=type; inp.className="editable"; inp.value=val||"";
+  inp.onchange=e=>persist(e.target.value);
+  return inp;
+}
+
+function filterByHotel(data){
+  if(!currentUser.hotels||currentUser.hotels.includes("ALL")) return data;
+  return data.filter(r=>{
+    const cam=getCam(r.camId||r.id);
+    return currentUser.hotels.includes(cam.hotel);
+  });
+}
+
+function showToast(msg,type="green"){
+  const t=document.getElementById("toast");
+  const icons={green:"✅",red:"❌",info:"ℹ️",warning:"⚠️"};
+  const icon=icons[type]||"ℹ️";
+  t.innerHTML=`<span>${icon}</span>${msg}`;
+  t.className="toast show";
+  setTimeout(()=>t.className="toast",2800);
+}
+
+// ══════════════════════════════════════════════════════
+// PHOTO UPLOAD
+// ══════════════════════════════════════════════════════
+function triggerPhotoUpload(camId){
+  photoUploadTarget = camId;
+  document.getElementById("photoFileInput").value = "";
+  document.getElementById("photoFileInput").click();
+}
+
+function handlePhotoUpload(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const dataUrl = e.target.result;
+    if(photoUploadTarget){
+      const cam = cameras.find(c=>c.id===photoUploadTarget);
+      if(cam){
+        cam.photo = dataUrl;
+        saveData();
+        showToast("Photo uploaded for " + photoUploadTarget);
+        renderPage(currentPage);
+      }
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+// ══════════════════════════════════════════════════════
+// EXCEL EXPORT / IMPORT
+// ══════════════════════════════════════════════════════
+function exportToExcel(data, filename, sheetName){
+  try {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(data);
+    XLSX.utils.book_append_sheet(wb, ws, sheetName||"Sheet1");
+    XLSX.writeFile(wb, filename||"export.xlsx");
+    showToast(`Exported ${data.length} records to ${filename}`);
+  } catch(e){
+    showToast("Export failed: "+e.message,"red");
+  }
+}
+
+function exportCameras(){
+  exportToExcel(cameras, `CamTrack_Database_${new Date().toISOString().slice(0,10)}.xlsx`, "Cameras");
+}
+
+function exportStatus(){
+  const data = cameras.map(cam=>{
+    const it=getIT(cam.id);
+    const ops=getOps(cam.id);
+    const cairo=cairoData.find(r=>r.camId===cam.id)||{};
+    const hotel=hotelData.find(r=>r.camId===cam.id)||{};
+    return {
+      "Camera ID": cam.id,
+      "Model": cam.model,
+      "Hotel": cam.hotel,
+      "Zone": cam.zone,
+      "IT Receipt Date": it.receiverDate||"",
+      "Ops Confirm Status": ops.confirmStatus||"",
+      "Cairo Status": cairo.branchStatus||"",
+      "Hotel Status": hotel.hotelStatus||"",
+      "Current Status": cam.status
+    };
+  });
+  exportToExcel(data, `CamTrack_Status_${new Date().toISOString().slice(0,10)}.xlsx`, "Status");
+}
+
+function triggerImport(){
+  const inp = document.getElementById("fileInputImport");
+  inp.value = "";
+  inp.click();
+}
+
+function handleImportFile(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:"array"});
+      const firstSheet = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(firstSheet);
+      if(!json.length){
+        showToast("No data found in file","warning");
+        return;
+      }
+      const fields = ["id","model","type","serial","mac","ip","hotel","zone","status","notes"];
+      const colMap = {};
+      const sampleKeys = Object.keys(json[0]);
+      fields.forEach(f => {
+        const key = sampleKeys.find(k =>
+          k.toLowerCase().replace(/[\s_]/g,"") === f.toLowerCase() ||
+          k.toLowerCase().includes(f.toLowerCase()) ||
+          f.toLowerCase().includes(k.toLowerCase().replace(/[\s_]/g,""))
+        );
+        if(key) colMap[f] = key;
+      });
+      
+      if(!colMap.model && !colMap.id){
+        showToast("Could not identify required columns (Model, ID)","red");
+        return;
+      }
+      
+      let imported = 0;
+      json.forEach(row => {
+        let id = colMap.id ? String(row[colMap.id]||"") : "";
+        if(!id){
+          id = genCamId();
+        }
+        if(cameras.find(c=>c.id===id)) return;
+        const newCam = {
+          id: id,
+          model: colMap.model ? String(row[colMap.model]||"") : "",
+          type: colMap.type ? String(row[colMap.type]||"") : "",
+          serial: colMap.serial ? String(row[colMap.serial]||"") : "",
+          mac: colMap.mac ? String(row[colMap.mac]||"") : "",
+          ip: colMap.ip ? String(row[colMap.ip]||"") : "",
+          hotel: colMap.hotel ? String(row[colMap.hotel]||"") : "",
+          zone: colMap.zone ? String(row[colMap.zone]||"") : "",
+          photo: "",
+          notes: colMap.notes ? String(row[colMap.notes]||"") : "",
+          status: colMap.status ? String(row[colMap.status]||"") : "📥 Received"
+        };
+        if(!STATUS_LIST.includes(newCam.status)) newCam.status = "📥 Received";
+        cameras.push(newCam);
+        itData.push({camId:newCam.id,receivedBy:"",receiverDate:"",notes:""});
+        opsData.push({camId:newCam.id,confirmedBy:"",confirmDate:"",confirmStatus:"⏳ Pending",faultDesc:"",faultNotes:"",returnConfirmedBy:"",returnDate:"",returnStatus:"⏳ Pending",overallStatus:newCam.status});
+        imported++;
+      });
+      saveData();
+      showToast(`Imported ${imported} camera(s) successfully`);
+      renderPage(currentPage);
+    } catch(e){
+      showToast("Import failed: "+e.message,"red");
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  event.target.value = "";
+}
+
+// ══════════════════════════════════════════════════════
+// STATS ROW
+// ══════════════════════════════════════════════════════
+function renderStats(){
+  const total=cameras.length;
+  const byStatus=s=>cameras.filter(c=>c.status===s).length;
+  return `<div class="stat-row">
+    <div class="stat-card"><div class="stat-val">${total}</div><div class="stat-lbl">Total Cameras</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:#93c5fd">${byStatus("📥 Received")}</div><div class="stat-lbl">Received</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:#fcd34d">${cameras.filter(c=>c.status.includes("Maintenance")).length}</div><div class="stat-lbl">In Maintenance</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:#6ee7b7">${cameras.filter(c=>c.status.includes("Confirmed")||c.status.includes("Completed")).length}</div><div class="stat-lbl">Confirmed</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:#fca5a5">${byStatus("⚠️ Issue")}</div><div class="stat-lbl">Issues</div></div>
+  </div>`;
+}
+
+// ══════════════════════════════════════════════════════
+// DATABASE PAGE
+// ══════════════════════════════════════════════════════
+function renderDatabase(cont,canEdit,perm){
+  cont.innerHTML=`
+    <div class="page-header">
+      <div class="page-title">📋 Camera Database <span style="font-size:12px;font-weight:400;color:var(--text3);font-family:var(--mono);margin-left:10px">MASTER SOURCE</span></div>
+      <div class="page-sub">All cameras — data entered here syncs to all sections automatically</div>
+    </div>
+    ${renderStats()}
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <input class="search-input" placeholder="🔍 Search cameras..." oninput="filterTable('dbTable',this.value)"/>
+        <button class="action-btn export" onclick="exportCameras()">📤 Export XLSX</button>
+        ${canEdit?`<button class="action-btn import" onclick="triggerImport()">📥 Import XLSX</button>`:""}
+        ${canEdit&&perm.canAdd?`<button class="add-row-btn" onclick="openAddCamera()">+ Add Camera</button>`:""}
+      </div>
+      <table id="dbTable">
+        <thead><tr>
+          <th>Camera ID</th><th>Model</th><th>Type</th><th>Serial Number</th>
+          <th>MAC Address</th><th>IP Address</th><th>Hotel</th><th>Zone</th>
+          <th>Photo</th><th>Status</th><th>Notes</th>
+          ${canEdit&&perm.canDelete?`<th></th>`:""}
+        </tr></thead>
+        <tbody id="dbBody"></tbody>
+      </table>
+    </div>`;
+  renderDBRows(canEdit,perm);
+}
+
+function renderPhotoCell(cam, canEdit){
+  let html = `<div class="photo-cell">`;
+  if(cam.photo && cam.photo.startsWith("data:image")){
+    html += `<img class="photo-preview" src="${cam.photo}" onclick="window.open('${cam.photo}','_blank')" title="Click to view full size"/>`;
+  } else if(cam.photo && cam.photo.startsWith("http")){
+    html += `<img class="photo-preview" src="${cam.photo}" onclick="window.open('${cam.photo}','_blank')" title="Click to view full size" onerror="this.src='';this.parentElement.innerHTML+='<span style=color:var(--red);font-size:10px>Invalid</span>'"/>`;
+  } else {
+    html += `<div style="width:60px;height:60px;border:1px dashed var(--border);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:20px">📷</div>`;
+  }
+  if(canEdit){
+    html += `<span class="photo-upload-btn" onclick="triggerPhotoUpload('${cam.id}')">📸 Upload Photo</span>`;
+  }
+  html += `</div>`;
+  return html;
+}
+
+function renderDBRows(canEdit,perm){
+  const tbody=document.getElementById("dbBody");
+  if(!tbody) return;
+  const data=filterByHotel(cameras);
+  tbody.innerHTML="";
+  if(!data.length){
+    tbody.innerHTML=`<tr class="empty-row"><td colspan="12">No cameras found — ${canEdit?'click <b>+ Add Camera</b> or <b>Import XLSX</b> to get started':''}</td></tr>`;
+    return;
+  }
+  data.forEach((cam,i)=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><span class="td-auto">${cam.id}</span></td>`;
+    if(canEdit){
+      const fields=[
+        {k:"model",label:"Model"},{k:"type",label:"Type"},{k:"serial",label:"Serial"},
+        {k:"mac",label:"MAC"},{k:"ip",label:"IP"},{k:"hotel",label:"Hotel"},{k:"zone",label:"Zone"},
+      ];
+      fields.forEach(f=>{
+        const td=document.createElement("td");
+        const inp=editableInput(cam[f.k],v=>{cam[f.k]=v; syncAllData(); showToast(`${f.label} updated`)});
+        td.appendChild(inp); tr.appendChild(td);
+      });
+      // Photo
+      const tdPh=document.createElement("td");
+      tdPh.innerHTML = renderPhotoCell(cam, canEdit);
+      tr.appendChild(tdPh);
+      // Status
+      const tdSt=document.createElement("td");
+      const stSel=editableInput(cam.status,v=>{cam.status=v;syncAllData();showToast("Status updated");renderPage(currentPage)},null,STATUS_LIST);
+      tdSt.appendChild(stSel); tr.appendChild(tdSt);
+      // Notes
+      const tdN=document.createElement("td");
+      const nInp=editableInput(cam.notes,v=>{cam.notes=v});
+      tdN.appendChild(nInp); tr.appendChild(tdN);
+      if(perm.canDelete){
+        const tdD=document.createElement("td");
+        const db=document.createElement("button");
+        db.className="del-btn"; db.textContent="🗑";
+        db.onclick=()=>deleteCamera(cam.id);
+        tdD.appendChild(db); tr.appendChild(tdD);
+      }
+    } else {
+      tr.innerHTML+=`
+        <td>${cam.model}</td><td>${cam.type}</td>
+        <td style="font-family:var(--mono);font-size:11px">${cam.serial}</td>
+        <td style="font-family:var(--mono);font-size:11px">${cam.mac}</td>
+        <td style="font-family:var(--mono);font-size:11px">${cam.ip}</td>
+        <td>${cam.hotel}</td><td>${cam.zone}</td>
+        <td>${renderPhotoCell(cam, false)}</td>
+        <td>${statusBadge(cam.status)}</td>
+        <td style="color:var(--text2)">${cam.notes||"—"}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function deleteCamera(id){
+  if(!confirm("Delete camera "+id+"? This cannot be undone.")) return;
+  cameras=cameras.filter(c=>c.id!==id);
+  itData=itData.filter(r=>r.camId!==id);
+  opsData=opsData.filter(r=>r.camId!==id);
+  cairoData=cairoData.filter(r=>r.camId!==id);
+  hotelData=hotelData.filter(r=>r.camId!==id);
+  saveData();
+  showToast("Camera deleted","red");
+  renderPage(currentPage);
+}
+
+function openAddCamera(){
+  const box=document.getElementById("modalBox");
+  box.innerHTML=`
+    <div class="modal-title">➕ Add New Camera</div>
+    ${["model","type","serial","mac","ip","hotel","zone"].map(f=>`
+      <div class="modal-field">
+        <label class="modal-label">${f.replace(/([A-Z])/g," $1").toUpperCase()}</label>
+        <input class="modal-input" id="new_${f}" placeholder="${f}" />
+      </div>`).join("")}
+    <div class="modal-field">
+      <label class="modal-label">STATUS</label>
+      <select class="modal-input" id="new_status">
+        ${STATUS_LIST.map(s=>`<option>${s}</option>`).join("")}
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-save" onclick="saveNewCamera()">Add Camera</button>
+    </div>`;
+  document.getElementById("modalBg").className="modal-bg open";
+}
+
+function genCamId(){
+  let n=1;
+  const ids=new Set(cameras.map(c=>c.id));
+  while(ids.has("CAM-"+n.toString().padStart(3,"0"))) n++;
+  return "CAM-"+n.toString().padStart(3,"0");
+}
+
+function saveNewCamera(){
+  const newId=genCamId();
+  const get=id=>document.getElementById(id)?.value||"";
+  cameras.push({
+    id:newId, model:get("new_model"), type:get("new_type"),
+    serial:get("new_serial"), mac:get("new_mac"), ip:get("new_ip"),
+    hotel:get("new_hotel"), zone:get("new_zone"), photo:"", notes:"",
+    status:get("new_status")
+  });
+  itData.push({camId:newId,receivedBy:"",receiverDate:"",notes:""});
+  opsData.push({camId:newId,confirmedBy:"",confirmDate:"",confirmStatus:"⏳ Pending",faultDesc:"",faultNotes:"",returnConfirmedBy:"",returnDate:"",returnStatus:"⏳ Pending",overallStatus:"📥 Received"});
+  saveData();
+  closeModal();
+  showToast(`Camera ${newId} added`);
+  renderPage(currentPage);
+}
+
+function closeModal(){ document.getElementById("modalBg").className="modal-bg"; }
+document.getElementById("modalBg").onclick=e=>{if(e.target.id==="modalBg")closeModal()};
+
+function syncAllData(){ saveData(); }
+
+// ══════════════════════════════════════════════════════
+// IT DEPT
+// ══════════════════════════════════════════════════════
+function renderIT(cont,canEdit,perm){
+  cont.innerHTML=`
+    <div class="page-header">
+      <div class="page-title">💻 IT Department</div>
+      <div class="page-sub">Camera receipt · identification · asset registration</div>
+    </div>
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <input class="search-input" placeholder="🔍 Search..." oninput="filterTable('itTable',this.value)"/>
+      </div>
+      <table id="itTable">
+        <thead><tr>
+          <th>Camera ID</th><th class="th-hint">Model</th><th class="th-hint">Serial</th>
+          <th class="th-hint">MAC</th><th class="th-hint">IP</th>
+          <th class="th-hint">Hotel</th><th class="th-hint">Zone</th>
+          <th>Received By</th><th>Receiver Date</th><th>Photo</th><th>Notes</th>
+        </tr></thead>
+        <tbody id="itBody"></tbody>
+      </table>
+    </div>`;
+
+  const tbody=document.getElementById("itBody");
+  filterByHotel(cameras).forEach(cam=>{
+    const it=itData.find(r=>r.camId===cam.id)||(()=>{const n={camId:cam.id,receivedBy:"",receiverDate:"",notes:""};itData.push(n);return n})();
+    const tr=document.createElement("tr");
+    const autoCell=(v)=>`<td><span class="cell-auto">${v||"—"}</span></td>`;
+    tr.innerHTML=`<td><span class="td-auto">${cam.id}</span></td>
+      ${autoCell(cam.model)}${autoCell(cam.serial)}${autoCell(cam.mac)}${autoCell(cam.ip)}${autoCell(cam.hotel)}${autoCell(cam.zone)}`;
+    if(canEdit){
+      const tdRB=document.createElement("td"); tdRB.appendChild(editableInput(it.receivedBy,v=>{it.receivedBy=v}));
+      const tdRD=document.createElement("td"); tdRD.appendChild(editableInput(it.receiverDate,v=>{it.receiverDate=v},"date"));
+      const tdPh=document.createElement("td");
+      tdPh.innerHTML = renderPhotoCell(cam, canEdit);
+      const tdN=document.createElement("td"); tdN.appendChild(editableInput(it.notes,v=>{it.notes=v}));
+      [tdRB,tdRD,tdPh,tdN].forEach(td=>tr.appendChild(td));
+    } else {
+      tr.innerHTML+=`<td>${it.receivedBy||"—"}</td><td style="font-family:var(--mono);font-size:11px">${it.receiverDate||"—"}</td>
+        <td>${renderPhotoCell(cam, false)}</td>
+        <td style="color:var(--text2)">${it.notes||"—"}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// OPERATIONS
+// ══════════════════════════════════════════════════════
+function renderOps(cont,canEdit,perm){
+  cont.innerHTML=`
+    <div class="page-header">
+      <div class="page-title">⚙️ Operations</div>
+      <div class="page-sub">Receipt confirmation · fault notes · return confirmation</div>
+    </div>
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <input class="search-input" placeholder="🔍 Search..." oninput="filterTable('opsTable',this.value)"/>
+      </div>
+      <table id="opsTable">
+        <thead><tr>
+          <th>Camera ID</th><th class="th-hint">Model</th><th class="th-hint">Hotel</th>
+          <th>Confirmed By</th><th>Confirm Date</th><th>Confirm Status</th>
+          <th>Fault Description</th><th>Fault Notes</th>
+          <th>Return Confirmed By</th><th>Return Date</th><th>Return Status</th><th>Overall Status</th>
+        </tr></thead>
+        <tbody id="opsBody"></tbody>
+      </table>
+    </div>`;
+  const tbody=document.getElementById("opsBody");
+  filterByHotel(cameras).forEach(cam=>{
+    const ops=opsData.find(r=>r.camId===cam.id)||(()=>{const n={camId:cam.id,confirmedBy:"",confirmDate:"",confirmStatus:"⏳ Pending",faultDesc:"",faultNotes:"",returnConfirmedBy:"",returnDate:"",returnStatus:"⏳ Pending",overallStatus:"📥 Received"};opsData.push(n);return n})();
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><span class="td-auto">${cam.id}</span></td>
+      <td><span class="cell-auto">${cam.model||"—"}</span></td>
+      <td><span class="cell-auto">${cam.hotel||"—"}</span></td>`;
+    if(canEdit){
+      const fields=[
+        {k:"confirmedBy",t:"text"},{k:"confirmDate",t:"date"},
+        {k:"confirmStatus",t:"select",opts:CONFIRM_LIST},
+        {k:"faultDesc",t:"text"},{k:"faultNotes",t:"text"},
+        {k:"returnConfirmedBy",t:"text"},{k:"returnDate",t:"date"},
+        {k:"returnStatus",t:"select",opts:CONFIRM_LIST},
+        {k:"overallStatus",t:"select",opts:STATUS_LIST},
+      ];
+      fields.forEach(f=>{
+        const td=document.createElement("td");
+        const inp=f.t==="select"
+          ? editableInput(ops[f.k],v=>{ops[f.k]=v;if(f.k==="overallStatus"){cam.status=v;showToast("Status synced to DB")}},null,f.opts)
+          : editableInput(ops[f.k],v=>{ops[f.k]=v},f.t);
+        td.appendChild(inp); tr.appendChild(td);
+      });
+    } else {
+      tr.innerHTML+=`
+        <td>${ops.confirmedBy||"—"}</td><td style="font-family:var(--mono);font-size:11px">${ops.confirmDate||"—"}</td>
+        <td>${statusBadge(ops.confirmStatus)}</td>
+        <td>${ops.faultDesc||"—"}</td><td style="color:var(--text2)">${ops.faultNotes||"—"}</td>
+        <td>${ops.returnConfirmedBy||"—"}</td><td style="font-family:var(--mono);font-size:11px">${ops.returnDate||"—"}</td>
+        <td>${statusBadge(ops.returnStatus)}</td><td>${statusBadge(ops.overallStatus)}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// CAIRO MAINTENANCE
+// ══════════════════════════════════════════════════════
+function renderCairo(cont,canEdit,perm){
+  cont.innerHTML=`
+    <div class="page-header">
+      <div class="page-title">🔧 Cairo Maintenance Branch</div>
+      <div class="page-sub">Branch confirmation · repair work · parts & cost</div>
+    </div>
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <input class="search-input" placeholder="🔍 Search..." oninput="filterTable('cairoTable',this.value)"/>
+        ${canEdit?`<button class="add-row-btn" onclick="addCairoRow()">+ Add Repair Log</button>`:""}
+      </div>
+      <table id="cairoTable">
+        <thead><tr>
+          <th>Camera ID</th><th class="th-hint">Model</th><th class="th-hint">Hotel</th>
+          <th style="color:#fcd34d">Fault</th>
+          <th>Branch Confirmed By</th><th>Confirm Date</th><th>Branch Status</th>
+          <th>Technician</th><th>Repair Notes</th><th>Return Date</th><th>Cost (EGP)</th>
+          ${canEdit?`<th></th>`:""}
+        </tr></thead>
+        <tbody id="cairoBody"></tbody>
+      </table>
+    </div>`;
+  renderCairoRows(canEdit);
+}
+
+function renderCairoRows(canEdit){
+  const tbody=document.getElementById("cairoBody");
+  if(!tbody) return;
+  tbody.innerHTML="";
+  if(!cairoData.length){
+    tbody.innerHTML=`<tr class="empty-row"><td colspan="12">No maintenance logs — click + Add Repair Log</td></tr>`;
+    return;
+  }
+  cairoData.forEach((row,i)=>{
+    const cam=getCam(row.camId);
+    const ops=getOps(row.camId);
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><span class="td-auto">${row.camId}</span></td>
+      <td><span class="cell-auto">${cam.model||"—"}</span></td>
+      <td><span class="cell-auto">${cam.hotel||"—"}</span></td>
+      <td><span style="color:#fcd34d;font-size:12px">${ops.faultDesc||"—"}</span></td>`;
+    if(canEdit){
+      const fields=[
+        {k:"branchConfirmedBy",t:"text"},{k:"confirmDate",t:"date"},
+        {k:"branchStatus",t:"select",opts:CONFIRM_LIST},
+        {k:"technician",t:"text"},{k:"repairNotes",t:"text"},
+        {k:"returnDate",t:"date"},{k:"cost",t:"text"},
+      ];
+      fields.forEach(f=>{
+        const td=document.createElement("td");
+        const inp=f.t==="select"
+          ? editableInput(row[f.k],v=>{row[f.k]=v},null,f.opts)
+          : editableInput(row[f.k],v=>{row[f.k]=v},f.t);
+        if(f.k==="cost") inp.placeholder="0.00";
+        td.appendChild(inp); tr.appendChild(td);
+      });
+      const tdD=document.createElement("td");
+      const db=document.createElement("button"); db.className="del-btn"; db.textContent="🗑";
+      db.onclick=()=>{cairoData.splice(i,1);renderPage(currentPage)};
+      tdD.appendChild(db); tr.appendChild(tdD);
+    } else {
+      tr.innerHTML+=`
+        <td>${row.branchConfirmedBy||"—"}</td>
+        <td style="font-family:var(--mono);font-size:11px">${row.confirmDate||"—"}</td>
+        <td>${statusBadge(row.branchStatus)}</td>
+        <td>${row.technician||"—"}</td>
+        <td style="color:var(--text2)">${row.repairNotes||"—"}</td>
+        <td style="font-family:var(--mono);font-size:11px">${row.returnDate||"—"}</td>
+        <td style="font-family:var(--mono)">${row.cost?row.cost+" EGP":"—"}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function addCairoRow(){
+  const box=document.getElementById("modalBox");
+  const camOpts=cameras.map(c=>`<option value="${c.id}">${c.id} — ${c.model} (${c.hotel})</option>`).join("");
+  box.innerHTML=`
+    <div class="modal-title">🔧 Add Maintenance Log</div>
+    <div class="modal-field"><label class="modal-label">Camera</label>
+      <select class="modal-input" id="nc_camId">${camOpts}</select></div>
+    ${["branchConfirmedBy","technician","repairNotes","cost"].map(f=>`
+      <div class="modal-field"><label class="modal-label">${f.replace(/([A-Z])/g," $1").toUpperCase()}</label>
+      <input class="modal-input" id="nc_${f}" /></div>`).join("")}
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-save" onclick="saveCairoRow()">Save</button>
+    </div>`;
+  document.getElementById("modalBg").className="modal-bg open";
+}
+
+function saveCairoRow(){
+  const get=id=>document.getElementById(id)?.value||"";
+  cairoData.push({camId:get("nc_camId"),branchConfirmedBy:get("nc_branchConfirmedBy"),confirmDate:"",branchStatus:"⏳ Pending",technician:get("nc_technician"),repairNotes:get("nc_repairNotes"),returnDate:"",cost:get("nc_cost")});
+  saveData();
+  closeModal(); showToast("Maintenance log added"); renderPage(currentPage);
+}
+
+// ══════════════════════════════════════════════════════
+// HOTEL RECEIPT
+// ══════════════════════════════════════════════════════
+function renderHotel(cont,canEdit,perm){
+  cont.innerHTML=`
+    <div class="page-header">
+      <div class="page-title">🏨 Hotel Receipt</div>
+      <div class="page-sub">Camera delivery · hotel confirmation${currentUser.role==="Hotel"?` · Showing: <b>${currentUser.hotels.join(", ")}</b>`:""}</div>
+    </div>
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <input class="search-input" placeholder="🔍 Search..." oninput="filterTable('hotelTable',this.value)"/>
+        ${canEdit&&perm.canAdd?`<button class="add-row-btn" onclick="addHotelRow()">+ Add Delivery</button>`:""}
+      </div>
+      <table id="hotelTable">
+        <thead><tr>
+          <th>Camera ID</th><th class="th-hint">Model</th><th class="th-hint">Hotel</th><th class="th-hint">Zone</th>
+          <th>Delivered By</th><th>Delivery Date</th><th>Hotel Rep.</th>
+          <th>Hotel Received By</th><th>Receipt Date</th><th>Hotel Status</th><th>Notes</th>
+          ${canEdit?`<th></th>`:""}
+        </tr></thead>
+        <tbody id="hotelBody"></tbody>
+      </table>
+    </div>`;
+
+  const tbody=document.getElementById("hotelBody");
+  let data=hotelData;
+  if(currentUser.role==="Hotel" && !currentUser.hotels.includes("ALL")){
+    data=hotelData.filter(r=>{
+      const cam=getCam(r.camId);
+      return currentUser.hotels.includes(cam.hotel);
+    });
+  }
+  if(!data.length){
+    tbody.innerHTML=`<tr class="empty-row"><td colspan="12">No deliveries logged</td></tr>`;
+    return;
+  }
+  data.forEach((row,i)=>{
+    const cam=getCam(row.camId);
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><span class="td-auto">${row.camId}</span></td>
+      <td><span class="cell-auto">${cam.model||"—"}</span></td>
+      <td><span class="cell-auto">${cam.hotel||"—"}</span></td>
+      <td><span class="cell-auto">${cam.zone||"—"}</span></td>`;
+    if(canEdit){
+      const fields=[
+        {k:"deliveredBy",t:"text"},{k:"deliveryDate",t:"date"},{k:"hotelRep",t:"text"},
+        {k:"hotelReceivedBy",t:"text"},{k:"receiptDate",t:"date"},
+        {k:"hotelStatus",t:"select",opts:CONFIRM_LIST},{k:"notes",t:"text"},
+      ];
+      fields.forEach(f=>{
+        const td=document.createElement("td");
+        const inp=f.t==="select"
+          ? editableInput(row[f.k],v=>{row[f.k]=v},null,f.opts)
+          : editableInput(row[f.k],v=>{row[f.k]=v},f.t);
+        td.appendChild(inp); tr.appendChild(td);
+      });
+      const tdD=document.createElement("td");
+      const db=document.createElement("button"); db.className="del-btn"; db.textContent="🗑";
+      db.onclick=()=>{hotelData.splice(hotelData.indexOf(row),1);renderPage(currentPage)};
+      tdD.appendChild(db); tr.appendChild(tdD);
+    } else {
+      tr.innerHTML+=`
+        <td>${row.deliveredBy||"—"}</td>
+        <td style="font-family:var(--mono);font-size:11px">${row.deliveryDate||"—"}</td>
+        <td>${row.hotelRep||"—"}</td><td>${row.hotelReceivedBy||"—"}</td>
+        <td style="font-family:var(--mono);font-size:11px">${row.receiptDate||"—"}</td>
+        <td>${statusBadge(row.hotelStatus)}</td>
+        <td style="color:var(--text2)">${row.notes||"—"}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function addHotelRow(){
+  const box=document.getElementById("modalBox");
+  let camOpts=cameras;
+  if(currentUser.role==="Hotel"&&!currentUser.hotels.includes("ALL"))
+    camOpts=cameras.filter(c=>currentUser.hotels.includes(c.hotel));
+  box.innerHTML=`
+    <div class="modal-title">🏨 Add Delivery Record</div>
+    <div class="modal-field"><label class="modal-label">Camera</label>
+      <select class="modal-input" id="nh_camId">${camOpts.map(c=>`<option value="${c.id}">${c.id} — ${c.model} (${c.hotel})</option>`).join("")}</select></div>
+    ${["deliveredBy","hotelRep","hotelReceivedBy","notes"].map(f=>`
+      <div class="modal-field"><label class="modal-label">${f.replace(/([A-Z])/g," $1").toUpperCase()}</label>
+      <input class="modal-input" id="nh_${f}" /></div>`).join("")}
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-save" onclick="saveHotelRow()">Save</button>
+    </div>`;
+  document.getElementById("modalBg").className="modal-bg open";
+}
+
+function saveHotelRow(){
+  const get=id=>document.getElementById(id)?.value||"";
+  hotelData.push({camId:get("nh_camId"),deliveredBy:get("nh_deliveredBy"),deliveryDate:"",hotelRep:get("nh_hotelRep"),hotelReceivedBy:get("nh_hotelReceivedBy"),receiptDate:"",hotelStatus:"⏳ Pending",notes:get("nh_notes")});
+  saveData();
+  closeModal(); showToast("Delivery record added"); renderPage(currentPage);
+}
+
+// ══════════════════════════════════════════════════════
+// STATUS BOARD
+// ══════════════════════════════════════════════════════
+function renderStatus(cont,canEdit,perm){
+  cont.innerHTML=`
+    <div class="page-header">
+      <div class="page-title">📊 Status Board</div>
+      <div class="page-sub">Full lifecycle overview — real-time status of all cameras</div>
+    </div>
+    ${renderStats()}
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <input class="search-input" placeholder="🔍 Search..." oninput="filterTable('statusTable',this.value)"/>
+        <button class="action-btn export" onclick="exportStatus()">📤 Export XLSX</button>
+        <div style="display:flex;gap:6px;margin-left:auto">
+          ${STATUS_LIST.slice(0,5).map(s=>`<button class="action-btn" style="font-size:10px;padding:5px 10px" onclick="filterByStatus('${s}')">${s}</button>`).join("")}
+          <button class="action-btn" style="font-size:10px;padding:5px 10px;color:var(--accent)" onclick="filterByStatus('')">All</button>
+        </div>
+      </div>
+      <table id="statusTable">
+        <thead><tr>
+          <th>Camera ID</th><th>Model</th><th>Hotel</th><th>Zone</th>
+          <th>IT Receipt</th><th>Ops Confirm</th><th>Cairo Maint.</th><th>Hotel Confirm</th>
+          <th>Current Status</th>
+        </tr></thead>
+        <tbody id="statusBody"></tbody>
+      </table>
+    </div>`;
+  renderStatusRows(canEdit,"");
+}
+
+function filterByStatus(s){
+  renderStatusRows(ROLE_PERMS[currentUser.role]?.status==="edit",s);
+}
+
+function renderStatusRows(canEdit,filterStatus){
+  const tbody=document.getElementById("statusBody");
+  if(!tbody) return;
+  tbody.innerHTML="";
+  let data=filterByHotel(cameras);
+  if(filterStatus) data=data.filter(c=>c.status===filterStatus);
+  data.forEach(cam=>{
+    const it=getIT(cam.id); const ops=getOps(cam.id);
+    const cairo=cairoData.find(r=>r.camId===cam.id)||{};
+    const hotel=hotelData.find(r=>r.camId===cam.id)||{};
+    const tr=document.createElement("tr");
+    if(canEdit){
+      tr.innerHTML=`<td><span class="td-auto">${cam.id}</span></td>
+        <td>${cam.model}</td><td>${cam.hotel}</td><td>${cam.zone}</td>
+        <td style="font-family:var(--mono);font-size:11px">${it.receiverDate||"—"}</td>
+        <td>${statusBadge(ops.confirmStatus)}</td>
+        <td>${statusBadge(cairo.branchStatus)}</td>
+        <td>${statusBadge(hotel.hotelStatus)}</td><td>`;
+      const td=tr.querySelector("td:last-child");
+      const sel=editableInput(cam.status,v=>{
+        cam.status=v;
+        const o=opsData.find(r=>r.camId===cam.id);
+        if(o) o.overallStatus=v;
+        showToast("Status updated");
+        renderStatusRows(canEdit,filterStatus);
+      },null,STATUS_LIST);
+      td.appendChild(sel); tr.appendChild(td);
+    } else {
+      tr.innerHTML=`<td><span class="td-auto">${cam.id}</span></td>
+        <td>${cam.model}</td><td>${cam.hotel}</td><td>${cam.zone}</td>
+        <td style="font-family:var(--mono);font-size:11px">${it.receiverDate||"—"}</td>
+        <td>${statusBadge(ops.confirmStatus)}</td>
+        <td>${statusBadge(cairo.branchStatus)}</td>
+        <td>${statusBadge(hotel.hotelStatus)}</td>
+        <td>${statusBadge(cam.status)}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// PERMISSIONS PAGE
+// ══════════════════════════════════════════════════════
+function renderPermissions(cont){
+  const ROLE_OPTS=["Admin","IT","Operations","Maintenance","Hotel","Viewer"];
+
+  cont.innerHTML=`
+    <div class="page-header">
+      <div class="page-title">🔐 Permissions & Access Control</div>
+      <div class="page-sub">Define exactly who can do what — per user, per section, per hotel.<br>Changes apply to all users with the same role.</div>
+    </div>
+    <div class="add-user-row">
+      <input class="add-user-input" id="newUserEmail" placeholder="email@example.com"/>
+      <select class="add-user-input" id="newUserRole" style="max-width:160px">
+        ${ROLE_OPTS.map(r=>`<option>${r}</option>`).join("")}
+      </select>
+      <input class="add-user-input" id="newUserPass" placeholder="Password" style="max-width:140px"/>
+      <input class="add-user-input" id="newUserName" placeholder="Full Name" style="max-width:160px"/>
+      <button class="add-row-btn" onclick="addPermUser()">+ Add User</button>
+    </div>
+    <div class="perm-grid" id="permGrid"></div>`;
+
+  const grid=document.getElementById("permGrid");
+  permUsers.forEach((u,ui)=>{
+    const rp=ROLE_PERMS[u.role]||{};
+    const card=document.createElement("div"); card.className="perm-card";
+    const roleColor={Admin:"#3b82f6",IT:"#06b6d4",Operations:"#10b981",Maintenance:"#f59e0b",Hotel:"#8b5cf6",Viewer:"#64748b"}[u.role]||"#64748b";
+    
+    const hotelOpts = [...new Set(cameras.map(c=>c.hotel).filter(Boolean))].sort();
+    
+    const sectionItems = SECTIONS.map(s => {
+      const currentVal = rp[s]||"none";
+      return `<div class="perm-item">
+        <span class="perm-section-lbl">${s.toUpperCase()}</span>
+        <select class="perm-select" style="border-color:${getPermColor(currentVal)}" 
+                onchange="changePerm(${ui},'${s}',this.value)">
+          <option value="edit" ${currentVal==="edit"?"selected":""}>✏️ Edit</option>
+          <option value="view" ${currentVal==="view"?"selected":""}>👁️ View</option>
+          <option value="none" ${currentVal==="none"?"selected":""}>🚫 None</option>
+        </select>
+      </div>`;
+    }).join("");
+
+    const isAll = u.hotels.includes("ALL");
+    const hotelTags = isAll 
+      ? `<span class="hotel-tag">🌍 ALL Hotels</span>`
+      : u.hotels.map(h => `<span class="hotel-tag">🏨 ${h}</span>`).join("");
+
+    card.innerHTML=`<div class="perm-card-head">
+      <div class="user-avatar" style="background:${roleColor}">${u.name.slice(0,2).toUpperCase()}</div>
+      <div style="flex:1">
+        <div class="perm-email">${u.name}</div>
+        <div style="font-size:11px;color:var(--text3)">${u.email}</div>
+      </div>
+      <span class="perm-role-tag" style="background:${roleColor}22;color:${roleColor}">${u.role}</span>
+      <select class="perm-select" style="margin-left:8px" onchange="changeRole(${ui},this.value)">
+        ${ROLE_OPTS.map(r=>`<option ${r===u.role?"selected":""}>${r}</option>`).join("")}
+      </select>
+      <button class="action-btn" style="margin-left:8px;color:var(--accent);border-color:rgba(59,130,246,.3);font-size:11px;padding:5px 10px" onclick="editUser(${ui})" title="Edit user details">✏️ Edit</button>
+      <button class="del-btn" onclick="removePermUser(${ui})" style="margin-left:8px">🗑</button>
+    </div>
+    <div class="perm-body">
+      ${sectionItems}
+      <div class="perm-item" style="min-width:220px">
+        <span class="perm-section-lbl">🏨 ALLOWED HOTELS</span>
+        <div class="hotel-select-wrap">
+          <div class="hotel-select-trigger" id="hotelTrigger_${ui}" onclick="toggleHotelDropdown(${ui})">
+            ${hotelTags}
+            <span class="arrow">▼</span>
+          </div>
+          <div class="hotel-dropdown" id="hotelDropdown_${ui}"></div>
+        </div>
+      </div>
+      <div class="perm-item">
+        <span class="perm-section-lbl">➕ Can Add</span>
+        <select class="perm-select" onchange="changePerm(${ui},'canAdd',this.value==='yes')">
+          <option value="yes" ${rp.canAdd?"selected":""}>✅ Yes</option>
+          <option value="no"  ${!rp.canAdd?"selected":""}>🚫 No</option>
+        </select>
+      </div>
+      <div class="perm-item">
+        <span class="perm-section-lbl">🗑️ Can Delete</span>
+        <select class="perm-select" onchange="changePerm(${ui},'canDelete',this.value==='yes')">
+          <option value="yes" ${rp.canDelete?"selected":""}>✅ Yes</option>
+          <option value="no"  ${!rp.canDelete?"selected":""}>🚫 No</option>
+        </select>
+      </div>
+    </div>`;
+    grid.appendChild(card);
+    
+    // Now populate the dropdown
+    setTimeout(()=>populateHotelDropdown(ui), 50);
+  });
+}
+
+function populateHotelDropdown(ui){
+  const dd = document.getElementById("hotelDropdown_"+ui);
+  if(!dd) return;
+  const u = permUsers[ui];
+  const hotelOpts = [...new Set(cameras.map(c=>c.hotel).filter(Boolean))].sort();
+  const isAll = u.hotels.includes("ALL");
+  let html = `<div class="opt ${isAll?'selected':''}" onclick="selectHotelOpt(${ui},'ALL')">
+    <span class="check">${isAll?'✓':''}</span>🌍 ALL Hotels</div>`;
+  hotelOpts.forEach(h => {
+    const sel = !isAll && u.hotels.includes(h);
+    html += `<div class="opt ${sel?'selected':''}" onclick="selectHotelOpt(${ui},'${h.replace(/'/g,"\\'")}')">
+      <span class="check">${sel?'✓':''}</span>🏨 ${h}</div>`;
+  });
+  dd.innerHTML = html;
+}
+
+function toggleHotelDropdown(ui){
+  const dd = document.getElementById("hotelDropdown_"+ui);
+  const trig = document.getElementById("hotelTrigger_"+ui);
+  if(!dd) return;
+  const isOpen = dd.classList.contains("show");
+  // Close all dropdowns
+  document.querySelectorAll(".hotel-dropdown").forEach(d=>d.classList.remove("show"));
+  document.querySelectorAll(".hotel-select-trigger").forEach(t=>t.classList.remove("open"));
+  document.querySelectorAll(".perm-card").forEach(c=>c.classList.remove("open-dd"));
+  if(!isOpen){
+    dd.classList.add("show");
+    trig.classList.add("open");
+    // Raise z-index on the parent card so dropdown appears above siblings
+    const card = trig.closest(".perm-card");
+    if(card) card.classList.add("open-dd");
+    populateHotelDropdown(ui);
+  }
+}
+
+function selectHotelOpt(ui, val){
+  const u = permUsers[ui];
+  if(val === "ALL"){
+    u.hotels = ["ALL"];
+  } else {
+    if(u.hotels.includes("ALL")) u.hotels = [];
+    const idx = u.hotels.indexOf(val);
+    if(idx > -1) u.hotels.splice(idx, 1);
+    else u.hotels.push(val);
+    if(u.hotels.length === 0) u.hotels = ["ALL"];
+  }
+  // Sync with USERS
+  const user = USERS.find(u2=>u2.email===u.email);
+  if(user) user.hotels = [...u.hotels];
+  saveUsers();
+  // Re-render permissions
+  renderPage("permissions");
+  showToast("Hotel access updated");
+}
+
+// Close dropdowns on click outside
+document.addEventListener("click", function(e){
+  if(!e.target.closest(".hotel-select-wrap")){
+    document.querySelectorAll(".hotel-dropdown").forEach(d=>d.classList.remove("show"));
+    document.querySelectorAll(".hotel-select-trigger").forEach(t=>t.classList.remove("open"));
+    document.querySelectorAll(".perm-card").forEach(c=>c.classList.remove("open-dd"));
+  }
+});
+
+// ══════════════════════════════════════════════════════
+// PERM HELPERS
+// ══════════════════════════════════════════════════════
+function getPermColor(p){
+  return {edit:"#10b981",view:"#3b82f6",none:"#64748b",add:"#f59e0b"}[p]||"#64748b";
+}
+
+function changeRole(ui,role){
+  permUsers[ui].role=role;
+  const u=USERS.find(u=>u.email===permUsers[ui].email);
+  if(u) u.role=role;
+  saveUsers();
+  showToast("Role updated — tabs shown/hidden based on new role");
+  renderPage("permissions");
+}
+
+function changePerm(ui,section,val){
+  const role = permUsers[ui].role;
+  if(section==="canAdd"||section==="canDelete"){
+    ROLE_PERMS[role][section] = (val===true || val==="yes");
+  } else {
+    ROLE_PERMS[role][section] = val;
+  }
+  saveRolePerms();
+  showToast(`Permission updated for ${role} role`);
+}
+
+function removePermUser(ui){
+  if(!confirm("Remove user "+permUsers[ui].email+"?")) return;
+  const email = permUsers[ui].email;
+  permUsers.splice(ui,1);
+  // Also remove from USERS so login no longer works
+  const idx = USERS.findIndex(u=>u.email===email);
+  if(idx>-1) USERS.splice(idx,1);
+  saveUsers();
+  showToast("User removed","red");
+  renderPage("permissions");
+}
+
+function addPermUser(){
+  const email=document.getElementById("newUserEmail").value.trim();
+  const role =document.getElementById("newUserRole").value;
+  const pass =document.getElementById("newUserPass").value;
+  const name =document.getElementById("newUserName").value.trim()||email.split("@")[0];
+  if(!email||!email.includes("@")){showToast("Enter valid email","red");return;}
+  if(USERS.find(u=>u.email===email)){showToast("User already exists","red");return;}
+  const newUser={email,pass,role,name,color:"#64748b",hotels:["ALL"]};
+  USERS.push(newUser); permUsers.push({...newUser});
+  saveUsers();
+  showToast("User added — they can now log in");
+  renderPage("permissions");
+}
+
+// ══════════════════════════════════════════════════════
+// EDIT USER (admin can change any user's email/password)
+// ══════════════════════════════════════════════════════
+function editUser(ui){
+  const u = permUsers[ui];
+  const box = document.getElementById("modalBox");
+  box.innerHTML = `
+    <div class="modal-title">✏️ Edit User — ${u.name}</div>
+    <div class="modal-field">
+      <label class="modal-label">Full Name</label>
+      <input class="modal-input" id="eu_name" value="${u.name}" placeholder="User's full name" />
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">Email Address</label>
+      <input class="modal-input" id="eu_email" type="email" value="${u.email}" placeholder="user@email.com" />
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">New Password <span style="color:var(--text3);text-transform:none;letter-spacing:0">(leave blank to keep current)</span></label>
+      <input class="modal-input" id="eu_pass" type="password" placeholder="Enter new password (min 6 chars)" autocomplete="new-password" />
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">Confirm New Password</label>
+      <input class="modal-input" id="eu_pass2" type="password" placeholder="Re-enter the new password" autocomplete="new-password" />
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-save" onclick="saveUserEdits(${ui})">Save Changes</button>
+    </div>
+  `;
+  document.getElementById("modalBg").className="modal-bg open";
+}
+
+function saveUserEdits(ui){
+  const u = permUsers[ui];
+  const oldEmail = u.email;
+  const newName = document.getElementById("eu_name").value.trim();
+  const newEmail = document.getElementById("eu_email").value.trim().toLowerCase();
+  const newPass = document.getElementById("eu_pass").value;
+  const newPass2 = document.getElementById("eu_pass2").value;
+  // Validate
+  if(!newName){ showToast("Name cannot be empty","red"); return; }
+  if(!newEmail || !newEmail.includes("@")){ showToast("Enter a valid email","red"); return; }
+  // Email uniqueness check
+  if(newEmail !== oldEmail && USERS.find(u2=>u2.email===newEmail)){
+    showToast("That email is already used by another user","red"); return;
+  }
+  // Password validation (only if provided)
+  if(newPass || newPass2){
+    if(newPass.length < 6){ showToast("New password must be at least 6 characters","red"); return; }
+    if(newPass !== newPass2){ showToast("Passwords do not match","red"); return; }
+  }
+  // Update in BOTH USERS and permUsers
+  const idxU = USERS.findIndex(u2=>u2.email===oldEmail);
+  if(idxU>-1){
+    USERS[idxU].name = newName;
+    USERS[idxU].email = newEmail;
+    if(newPass) USERS[idxU].pass = newPass;
+  }
+  // Update in permUsers
+  u.name = newName;
+  u.email = newEmail;
+  if(newPass) u.pass = newPass;
+  // If editing the currently logged-in user, refresh the session
+  if(currentUser && currentUser.email === oldEmail){
+    currentUser.name = newName;
+    currentUser.email = newEmail;
+    if(newPass) currentUser.pass = newPass;
+    setupTopbar(); // refresh topbar avatar/name
+  }
+  saveUsers();
+  closeModal();
+  renderPage("permissions");
+  showToast("User details updated successfully","green");
+}
+
+// ══════════════════════════════════════════════════════
+// TABLE FILTER
+// ══════════════════════════════════════════════════════
+function filterTable(tableId,query){
+  const q=query.toLowerCase();
+  const rows=document.querySelectorAll(`#${tableId} tbody tr`);
+  rows.forEach(r=>{
+    r.style.display=r.textContent.toLowerCase().includes(q)?"":"none";
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// PROFILE PAGE
+// ══════════════════════════════════════════════════════
+function renderProfile(cont){
+  const u = currentUser;
+  cont.innerHTML = `
+    <div class="page-header">
+      <div class="page-title">👤 My Account</div>
+      <div class="page-sub">Update your personal information and change your password.</div>
+    </div>
+    <div class="profile-wrap">
+      <div class="profile-card">
+        <div class="profile-head">
+          <div class="profile-avatar" style="background:${u.color}">${u.name.slice(0,2).toUpperCase()}</div>
+          <div class="profile-info">
+            <h3>${u.name}</h3>
+            <p>${u.email}</p>
+            <p style="margin-top:4px;color:var(--accent)">${u.role}</p>
+          </div>
+        </div>
+
+        <h4 class="profile-section-title">👤 Personal Information</h4>
+        <div class="profile-field">
+          <label class="profile-label">Full Name</label>
+          <input class="profile-input" id="prof_name" value="${u.name}" placeholder="Your full name" />
+        </div>
+        <div class="profile-field">
+          <label class="profile-label">Email Address</label>
+          <input class="profile-input" id="prof_email" type="email" value="${u.email}" placeholder="your@email.com" />
+        </div>
+        <div class="profile-actions">
+          <span class="profile-saved" id="prof_saved">✅ Saved</span>
+          <button class="profile-btn secondary" onclick="cancelProfile()">Cancel</button>
+          <button class="profile-btn primary" onclick="saveProfile()">Save Changes</button>
+        </div>
+      </div>
+
+      <div class="profile-card">
+        <h4 class="profile-section-title">🔒 Change Password</h4>
+        <div class="profile-field">
+          <label class="profile-label">Current Password</label>
+          <input class="profile-input" id="prof_oldpass" type="password" placeholder="Enter your current password" autocomplete="current-password" />
+        </div>
+        <div class="profile-row">
+          <div class="profile-field">
+            <label class="profile-label">New Password</label>
+            <input class="profile-input" id="prof_newpass" type="password" placeholder="At least 6 characters" autocomplete="new-password" />
+          </div>
+          <div class="profile-field">
+            <label class="profile-label">Confirm New Password</label>
+            <input class="profile-input" id="prof_confirm" type="password" placeholder="Re-enter the new password" autocomplete="new-password" />
+          </div>
+        </div>
+        <div class="profile-actions">
+          <button class="profile-btn primary" onclick="changePassword()">Update Password</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function saveProfile(){
+  const name = document.getElementById("prof_name").value.trim();
+  const email = document.getElementById("prof_email").value.trim().toLowerCase();
+  if(!name){ showToast("Name cannot be empty","red"); return; }
+  if(!email || !email.includes("@")){ showToast("Enter a valid email","red"); return; }
+  // Check if email is already used by another user
+  if(email !== currentUser.email && USERS.find(u=>u.email===email)){
+    showToast("That email is already in use","red"); return;
+  }
+  // Update in USERS
+  const idx = USERS.findIndex(u=>u.email===currentUser.email);
+  if(idx>-1){
+    USERS[idx].name = name;
+    USERS[idx].email = email;
+  }
+  // Update permUsers clone as well
+  const pidx = permUsers.findIndex(u=>u.email===currentUser.email);
+  if(pidx>-1){
+    permUsers[pidx].name = name;
+    permUsers[pidx].email = email;
+  }
+  // Update current user
+  currentUser.name = name;
+  currentUser.email = email;
+  saveUsers();
+  // Refresh topbar so the avatar + name update
+  setupTopbar();
+  showToastSaved();
+  showToast("Account information updated","green");
+}
+
+function cancelProfile(){
+  // Re-render to discard any unsaved edits
+  renderProfile(document.getElementById("mainContent"));
+}
+
+function showToastSaved(){
+  const el = document.getElementById("prof_saved");
+  if(el){
+    el.style.display = "inline";
+    setTimeout(()=>{ el.style.display = "none"; }, 2200);
+  }
+}
+
+function changePassword(){
+  const oldpass = document.getElementById("prof_oldpass").value;
+  const newpass = document.getElementById("prof_newpass").value;
+  const confirm = document.getElementById("prof_confirm").value;
+  if(!oldpass){ showToast("Enter your current password","red"); return; }
+  if(oldpass !== currentUser.pass){ showToast("Current password is incorrect","red"); return; }
+  if(newpass.length < 6){ showToast("New password must be at least 6 characters","red"); return; }
+  if(newpass !== confirm){ showToast("New password and confirmation do not match","red"); return; }
+  // Update in USERS
+  const idx = USERS.findIndex(u=>u.email===currentUser.email);
+  if(idx>-1) USERS[idx].pass = newpass;
+  // Update permUsers clone
+  const pidx = permUsers.findIndex(u=>u.email===currentUser.email);
+  if(pidx>-1) permUsers[pidx].pass = newpass;
+  // Update current user
+  currentUser.pass = newpass;
+  saveUsers();
+  // Clear fields
+  document.getElementById("prof_oldpass").value = "";
+  document.getElementById("prof_newpass").value = "";
+  document.getElementById("prof_confirm").value = "";
+  showToast("Password updated successfully","green");
+}
+
+// ════════════════════════════════════════════════════════════════
+// INIT — boot the SQLite database, then start the app
+// ════════════════════════════════════════════════════════════════
+async function boot(){
+  try{
+    await initDB();
+  }catch(e){
+    console.error("DB init failed:", e);
+    document.getElementById("loadingOverlay").innerHTML =
+      "⚠️ Failed to load database.<br><span style='font-size:11px;color:#64748b'>"+(e && e.message ? e.message : e)+"</span>";
+    return;
+  }
+  permUsers = JSON.parse(JSON.stringify(USERS));
+  loadRolePerms();
+  document.getElementById("loadingOverlay").style.display = "none";
+
+  // Enter key login
+  document.getElementById("loginPass").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin()});
+  document.getElementById("loginEmail").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("loginPass").focus()});
+}
+boot();
+</script>
+</body>
+</html>
