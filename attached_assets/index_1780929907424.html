@@ -1995,16 +1995,23 @@ function changePassword(){
 // INIT — boot the SQLite database, then start the app
 // ════════════════════════════════════════════════════════════════
 async function boot(){
+  // Try SQLite for 8 seconds max, then fall back to localStorage
+  let sqliteReady = false;
   try{
-    await initDB();
+    const p = initDB();
+    const timeout = new Promise((_,rej)=>setTimeout(()=>rej(new Error("SQLite timeout")), 8000));
+    await Promise.race([p, timeout]);
+    sqliteReady = true;
   }catch(e){
-    console.error("DB init failed:", e);
-    document.getElementById("loadingOverlay").innerHTML =
-      "⚠️ Failed to load database.<br><span style='font-size:11px;color:#64748b'>"+(e && e.message ? e.message : e)+"</span>";
-    return;
+    console.warn("SQLite unavailable, falling back to localStorage:", e.message);
+    // Fallback: load from localStorage like before
+    loadData();
+    const rawU = localStorage.getItem("cos_users");
+    if(rawU){ try{ USERS = JSON.parse(rawU); }catch(e){} }
+    const rawP = localStorage.getItem("cos_roleperms");
+    if(rawP){ try{ const o=JSON.parse(rawP); for(const r in o) if(ROLE_PERMS[r]) ROLE_PERMS[r]=Object.assign(ROLE_PERMS[r],o[r]); }catch(e){} }
   }
   permUsers = JSON.parse(JSON.stringify(USERS));
-  loadRolePerms();
   document.getElementById("loadingOverlay").style.display = "none";
 
   // Enter key login
