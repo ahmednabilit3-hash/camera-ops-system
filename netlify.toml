@@ -2,6 +2,7 @@
   base = "attached_assets"
   command = "echo 'Static site - no build needed'"
   publish = "."
+  skip_install = true
 
 [[redirects]]
   from = "/"
